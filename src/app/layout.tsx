@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Crimson_Text, EB_Garamond } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 const crimsonText = Crimson_Text({
@@ -29,7 +30,10 @@ export default function RootLayout({
       <body
         className={`${crimsonText.variable} ${ebGaramond.variable} antialiased`}
       >
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          {children}
+          <Toaster richColors />
+        </TooltipProvider>
       </body>
     </html>
   );

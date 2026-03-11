@@ -8,6 +8,7 @@ import { TrackControl } from "@/components/TrackControl";
 import { PlayerControls } from "@/components/PlayerControls";
 import { YouTubeAudioPlayer } from "@/components/YouTubeAudioPlayer";
 import { getYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
+import { toast } from "sonner";
 
 type AudioMixerProps = {
   tracks: Record<TrackKey, string>;
@@ -229,7 +230,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
   }, [muted, soloed, isYouTubeMode]);
 
   useEffect(() => {
-    if (!isPlaying || !isYouTubeMode) {
+    if (!isPlaying || isYouTubeMode) {
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -238,21 +239,19 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
     }
 
     const tick = () => {
-      if (!isYouTubeMode) {
-        const ctx = audioContextRef.current;
-        if (!ctx) return;
-        const time = Math.min(ctx.currentTime - startTimeRef.current, duration);
-        setCurrentTime(time);
+      const ctx = audioContextRef.current;
+      if (!ctx) return;
+      const time = Math.min(ctx.currentTime - startTimeRef.current, duration);
+      setCurrentTime(time);
 
-        if (loopEnabled && loopEnd > loopStart && time >= loopEnd) {
-          seek(loopStart);
-          return;
-        }
+      if (loopEnabled && loopEnd > loopStart && time >= loopEnd) {
+        seek(loopStart);
+        return;
+      }
 
-        if (time >= duration && duration > 0) {
-          pausePlayback();
-          return;
-        }
+      if (time >= duration && duration > 0) {
+        pausePlayback();
+        return;
       }
 
       rafRef.current = requestAnimationFrame(tick);
@@ -385,6 +384,24 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
+  const { soloSummary, mutedSummary } = useMemo(() => {
+    const soloLabels = activeTracks
+      .filter((track) => soloed[track.key])
+      .map((track) => track.label);
+    const mutedLabels = activeTracks
+      .filter((track) => muted[track.key])
+      .map((track) => track.label);
+
+    return {
+      soloSummary: soloLabels.length
+        ? `Solo: ${soloLabels.join(", ")}`
+        : "Sem solo ativo",
+      mutedSummary: mutedLabels.length
+        ? `Silenciados: ${mutedLabels.join(", ")}`
+        : "Nenhuma voz silenciada",
+    };
+  }, [activeTracks, soloed, muted]);
+
   return (
     <section className="space-y-4">
       {isYouTubeMode &&
@@ -410,6 +427,9 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
           </h2>
           <p className="text-sm text-muted-foreground">
             Misture ou isole as vozes com um toque suave.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {soloSummary} | {mutedSummary}
           </p>
         </div>
         {loading ? (
@@ -492,16 +512,32 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
               soloed={soloed[track.key]}
               allowSolo={track.allowSolo}
               onToggleMute={() =>
-                setMuted((prev) => ({
-                  ...prev,
-                  [track.key]: !prev[track.key],
-                }))
+                setMuted((prev) => {
+                  const nextValue = !prev[track.key];
+                  toast(
+                    nextValue
+                      ? `${track.label} silenciado`
+                      : `${track.label} sem silêncio`
+                  );
+                  return {
+                    ...prev,
+                    [track.key]: nextValue,
+                  };
+                })
               }
               onToggleSolo={() =>
-                setSoloed((prev) => ({
-                  ...prev,
-                  [track.key]: !prev[track.key],
-                }))
+                setSoloed((prev) => {
+                  const nextValue = !prev[track.key];
+                  toast(
+                    nextValue
+                      ? `${track.label} em solo`
+                      : `${track.label} saiu do solo`
+                  );
+                  return {
+                    ...prev,
+                    [track.key]: nextValue,
+                  };
+                })
               }
             />
           ))}
