@@ -154,13 +154,14 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
   }
 
   function startPlayback() {
-    if (loading || error) return;
-
     if (isYouTubeMode) {
+      if (error) return;
       isPlayingRef.current = true;
       setIsPlaying(true);
       return;
     }
+
+    if (loading || error) return;
 
     const ctx = audioContextRef.current;
     if (!ctx) return;
