@@ -48,6 +48,8 @@ type YouTubeAudioPlayerProps = {
   volume: number;
   muted: boolean;
   currentTime: number;
+  /** Ref to current playing state so late-ready players can start when they become ready */
+  playingRef?: React.RefObject<boolean>;
   onReady?: () => void;
   onStateChange?: (state: number) => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -87,17 +89,20 @@ function loadYouTubeAPI(): Promise<void> {
   });
 }
 
+const CONTAINER_ID_PREFIX = "yt-audio-player";
+
 export function YouTubeAudioPlayer({
   videoId,
   playing,
   volume,
   muted,
   currentTime,
+  playingRef,
   onReady,
   onStateChange,
   onTimeUpdate,
 }: YouTubeAudioPlayerProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerId = `${CONTAINER_ID_PREFIX}-${videoId}`;
   const playerRef = useRef<YTPlayer | null>(null);
   const tickRef = useRef<number | null>(null);
 
@@ -111,14 +116,17 @@ export function YouTubeAudioPlayer({
   }, []);
 
   useEffect(() => {
-    if (!videoId || !containerRef.current) return;
+    if (!videoId) return;
 
     let cancelled = false;
 
     loadYouTubeAPI().then(() => {
-      if (cancelled || !containerRef.current) return;
+      if (cancelled) return;
 
-      const player = new window.YT!.Player(containerRef.current, {
+      const container = document.getElementById(containerId);
+      if (!container || cancelled) return;
+
+      const player = new window.YT!.Player(containerId, {
         videoId,
         width: 200,
         height: 200,
@@ -136,6 +144,9 @@ export function YouTubeAudioPlayer({
             if (cancelled) return;
             playerRef.current = event.target;
             onReady?.();
+            if (playingRef?.current) {
+              event.target.playVideo();
+            }
           },
           onStateChange: (event) => {
             if (cancelled) return;
@@ -165,7 +176,7 @@ export function YouTubeAudioPlayer({
         playerRef.current = null;
       };
     });
-  }, [videoId, onReady, onStateChange, onTimeUpdate, stopTick]);
+  }, [videoId, containerId, onReady, onStateChange, onTimeUpdate, stopTick, playingRef]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -204,10 +215,9 @@ export function YouTubeAudioPlayer({
 
   return (
     <div
+      id={containerId}
       className="absolute left-[-9999px] top-0 h-[200px] w-[200px] overflow-hidden"
       aria-hidden
-    >
-      <div ref={containerRef} />
-    </div>
+    />
   );
 }

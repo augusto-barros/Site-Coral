@@ -47,6 +47,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
   const [loopStart, setLoopStart] = useState(0);
   const [loopEnd, setLoopEnd] = useState(0);
   const [youtubeReadyCount, setYoutubeReadyCount] = useState(0);
+  const isPlayingRef = useRef(false);
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
@@ -155,6 +156,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
     if (loading || error) return;
 
     if (isYouTubeMode) {
+      isPlayingRef.current = true;
       setIsPlaying(true);
       return;
     }
@@ -189,6 +191,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
 
   function pausePlayback() {
     if (isYouTubeMode) {
+      isPlayingRef.current = false;
       setIsPlaying(false);
       return;
     }
@@ -274,8 +277,10 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
       if (totalPlayers === 0) {
         setError("Áudio indisponível. Configure as faixas com links do YouTube.");
         setLoading(false);
+        return;
       }
-      return;
+      const fallback = setTimeout(() => setLoading(false), 4000);
+      return () => clearTimeout(fallback);
     }
 
     let cancelled = false;
@@ -352,7 +357,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
   const handleYoutubeReady = () => {
     setYoutubeReadyCount((c) => {
       const next = c + 1;
-      if (next >= videoIdToTracks.size) {
+      if (next >= 1) {
         setLoading(false);
       }
       return next;
@@ -376,7 +381,9 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
     }
   };
 
-  const youtubeReady = isYouTubeMode && youtubeReadyCount >= videoIdToTracks.size;
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
 
   return (
     <section className="space-y-4">
@@ -389,6 +396,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
             volume={computePlayerVolume(videoId)}
             muted={computePlayerVolume(videoId) === 0}
             currentTime={currentTime}
+            playingRef={isPlayingRef}
             onReady={handleYoutubeReady}
             onStateChange={handleYoutubeStateChange}
             onTimeUpdate={handleYoutubeTimeUpdate}
