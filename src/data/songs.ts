@@ -17,7 +17,6 @@ export const songs: Song[] = [
       alto: "/audio/usa-me-alto.mp3",
       tenor: "/audio/usa-me-tenor.mp3",
       bass: "/audio/usa-me-bass.mp3",
-      piano: "",
     },
   },
 ];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { VoicePart } from "@/types/song";
 
 type SheetMusicViewerProps = {
@@ -10,6 +10,15 @@ type SheetMusicViewerProps = {
 export function SheetMusicViewer({ sheetMusic }: SheetMusicViewerProps) {
   const pdfUrl = sheetMusic.full;
   const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [fullscreen]);
 
   return (
     <>

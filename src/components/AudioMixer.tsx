@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import type { TrackKey } from "@/types/song";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Loader2 } from "lucide-react";
 import { TrackControl } from "@/components/TrackControl";
 import { PlayerControls } from "@/components/PlayerControls";
 import { YouTubeAudioPlayer } from "@/components/YouTubeAudioPlayer";
@@ -11,7 +12,7 @@ import { getYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
 import { toast } from "sonner";
 
 type AudioMixerProps = {
-  tracks: Record<TrackKey, string>;
+  tracks: Partial<Record<TrackKey, string>>;
 };
 
 const trackOrder: { key: TrackKey; label: string; allowSolo: boolean }[] = [
@@ -48,6 +49,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
   const [loopStart, setLoopStart] = useState(0);
   const [loopEnd, setLoopEnd] = useState(0);
   const [youtubeReadyCount, setYoutubeReadyCount] = useState(0);
+  const [retryKey, setRetryKey] = useState(0);
   const isPlayingRef = useRef(false);
 
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -87,11 +89,11 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
 
   const { isYouTubeMode, activeTracks, videoIdToTracks } = useMemo(() => {
     const withUrl = trackOrder.filter((t) => tracks[t.key]?.trim());
-    const hasYouTube = withUrl.some((t) => isYouTubeUrl(tracks[t.key]));
+    const hasYouTube = withUrl.some((t) => isYouTubeUrl(tracks[t.key] ?? ""));
     const videoIdMap = new Map<string, TrackKey[]>();
 
     withUrl.forEach((t) => {
-      const url = tracks[t.key];
+      const url = tracks[t.key] ?? "";
       const videoId = getYouTubeVideoId(url);
       if (videoId) {
         const existing = videoIdMap.get(videoId) ?? [];
@@ -153,7 +155,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
     });
   }
 
-  function startPlayback() {
+  async function startPlayback() {
     if (isYouTubeMode) {
       if (error) return;
       isPlayingRef.current = true;
@@ -163,9 +165,12 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
 
     if (loading || error) return;
 
-    const ctx = audioContextRef.current;
-    if (!ctx) return;
-    void ctx.resume();
+    let ctx = audioContextRef.current;
+    if (!ctx) {
+      ctx = new AudioContext();
+      audioContextRef.current = ctx;
+    }
+    await ctx.resume();
 
     stopSources();
 
@@ -352,7 +357,7 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracks, isYouTubeMode, videoIdToTracks.size]);
+  }, [tracks, isYouTubeMode, videoIdToTracks.size, retryKey]);
 
   const handleYoutubeReady = () => {
     setYoutubeReadyCount((c) => {
@@ -434,7 +439,8 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
           </p>
         </div>
         {loading ? (
-          <span className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
+          <span className="flex animate-pulse items-center gap-1.5 text-xs uppercase tracking-[0.3em] text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
             Carregando
           </span>
         ) : null}
@@ -473,7 +479,13 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLoopEnd(currentTime)}
+            onClick={() => {
+              if (currentTime > loopStart) {
+                setLoopEnd(currentTime);
+              } else {
+                toast.warning("O fim do loop deve ser depois do início");
+              }
+            }}
             size="lg"
             className="min-h-[44px] rounded-full px-4 text-xs font-semibold uppercase tracking-[0.3em]"
           >
@@ -491,17 +503,31 @@ export function AudioMixer({ tracks }: AudioMixerProps) {
           >
             Limpar
           </Button>
-          <div className="text-sm text-muted-foreground">
-            {loopStart.toFixed(1)}s - {loopEnd.toFixed(1)}s
-          </div>
+          {(loopStart > 0 || loopEnd > 0) && (
+            <div className="text-sm text-muted-foreground">
+              {loopStart.toFixed(1)}s - {loopEnd.toFixed(1)}s
+            </div>
+          )}
         </div>
       </div>
 
       <Separator className="bg-border/70" />
 
       {error ? (
-        <div className="rounded-2xl border border-border/80 bg-secondary/60 p-4 text-sm text-muted-foreground">
-          {error}
+        <div className="rounded-2xl border border-border/80 bg-secondary/60 p-4 text-sm text-muted-foreground space-y-3">
+          <p>{error}</p>
+          <Button
+            variant="outline"
+            size="lg"
+            className="min-h-[44px] rounded-full px-4 text-xs font-semibold uppercase tracking-[0.3em]"
+            onClick={() => {
+              setError(null);
+              setLoading(true);
+              setRetryKey((k) => k + 1);
+            }}
+          >
+            Tentar novamente
+          </Button>
         </div>
       ) : (
         <div className="space-y-3">

@@ -6,5 +6,5 @@ export type Song = {
   composer: string;
   slug: string;
   sheetMusic: Record<VoicePart, string>;
-  audioTracks: Record<TrackKey, string>;
+  audioTracks: Partial<Record<TrackKey, string>>;
 };
